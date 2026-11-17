@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import PolicyEndpointDetails from './PolicyEndpointDetails.vue'
 import type { GeneratedPolicy, Group, Host, Policy, Switch, Vlan } from '../types'
 
@@ -20,6 +20,16 @@ const switchSelection = reactive<Record<string, string>>({})
 const expandedPolicies = reactive<Record<string, boolean>>({})
 const expandedEntries = reactive<Record<string, boolean>>({})
 const policySearchQueries = reactive<Record<string, string>>({})
+const policyListSearch = ref('')
+
+const filteredPolicies = computed(() => {
+  const query = policyListSearch.value.trim().toLocaleLowerCase()
+  if (!query) return props.policies
+  return props.policies.filter((policy) =>
+    policy.name.toLocaleLowerCase().includes(query)
+    || policy.description.toLocaleLowerCase().includes(query),
+  )
+})
 
 watch(() => props.policies, (policies) => {
   for (const policy of policies) switchSelection[policy.id] ||= props.switches[0]?.id ?? ''
@@ -132,8 +142,18 @@ function downloadGeneratedFile(result: GeneratedPolicy) {
 
 <template>
   <section class="created-policies">
-    <div v-if="policies.length" class="policy-list">
-      <article v-for="policy in policies" :key="policy.id" class="policy-card">
+    <label v-if="policies.length" class="created-policy-search">
+      <span aria-hidden="true">⌕</span>
+      <input
+        v-model="policyListSearch"
+        type="search"
+        autocomplete="off"
+        aria-label="Search policies by name or description"
+        placeholder="Search policies by name or description…"
+      />
+    </label>
+    <div v-if="filteredPolicies.length" class="policy-list">
+      <article v-for="policy in filteredPolicies" :key="policy.id" class="policy-card">
         <div class="policy-card-heading">
           <button
             class="policy-expand-button"
@@ -241,6 +261,11 @@ function downloadGeneratedFile(result: GeneratedPolicy) {
       </article>
     </div>
 
+    <div v-else-if="policies.length" class="panel empty-state policy-empty">
+      <span class="empty-symbol">⌕</span>
+      <strong>No policies match</strong>
+      <p>Try another policy name or description.</p>
+    </div>
     <div v-else class="panel empty-state policy-empty">
       <span class="empty-symbol">▤</span>
       <strong>No policies yet</strong>
