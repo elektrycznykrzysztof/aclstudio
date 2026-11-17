@@ -11,6 +11,7 @@ const policyBody = t.Object({
   description: t.String({ minLength: 1 }),
   vlanId: t.String({ minLength: 1 }),
   internetAccess: t.Optional(t.Boolean()),
+  dhcpAccess: t.Optional(t.Boolean()),
   entries: t.Array(t.Object({
     source: entitySelection,
     destination: entitySelection,

@@ -68,6 +68,7 @@ model Policy {
   vlanId               String           @unique
   vlan                 Vlan             @relation(fields: [vlanId], references: [id], onDelete: Restrict)
   internetAccess       Boolean          @default(false)
+  dhcpAccess           Boolean          @default(false)
   needsGeneration      Boolean          @default(false)
   entries              PolicyEntry[]
   generatedFiles       GeneratedPolicy[]

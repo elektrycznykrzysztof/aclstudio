@@ -62,6 +62,7 @@ export interface Policy {
   vlanId: string
   vlan: Vlan
   internetAccess: boolean
+  dhcpAccess: boolean
   needsGeneration: boolean
   entries: PolicyEntry[]
 }

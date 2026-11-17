@@ -61,6 +61,7 @@ export function parseDatabaseBackup(input: unknown): ImportTables {
       description: readString(row, 'description', path),
       vlanId: readString(row, 'vlanId', path),
       internetAccess: readBoolean(row, 'internetAccess', path),
+      dhcpAccess: row.dhcpAccess === undefined ? false : readBoolean(row, 'dhcpAccess', path),
       needsGeneration: readBoolean(row, 'needsGeneration', path),
       createdAt: readDate(row, 'createdAt', path),
     })),

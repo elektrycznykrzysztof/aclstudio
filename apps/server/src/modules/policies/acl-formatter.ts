@@ -7,6 +7,7 @@ type PolicyForFormatting = {
   name: string
   vlan: VlanForFormatting
   internetAccess: boolean
+  dhcpAccess: boolean
   entries: Array<{
     sourceHost: HostForFormatting | null
     sourceGroup: GroupForFormatting | null
@@ -45,10 +46,34 @@ export function formatPolicy(policy: PolicyForFormatting): string {
 
   return [
     formatSelfPermit(policy.name, policy.vlan),
+    ...(policy.dhcpAccess ? formatDhcpAccessEntries() : []),
     ...permits,
     ...formatLocalNetworkDenies(),
     policy.internetAccess ? formatInternetPermit() : formatInternetDeny(),
   ].join('\n\n') + '\n'
+}
+
+function formatDhcpAccessEntries(): string[] {
+  return [
+    formatPortPermitEntry('permit-dhcp-dst-67', 'destination-port', '67'),
+    formatPortPermitEntry('permit-dhcp-src-67', 'source-port', '67'),
+    formatPortPermitEntry('permit-dhcp-dst-68', 'destination-port', '68'),
+    formatPortPermitEntry('permit-dhcp-src-68', 'source-port', '68'),
+  ]
+}
+
+function formatPortPermitEntry(name: string, portField: 'source-port' | 'destination-port', port: string): string {
+  return [
+    'entry ' + name + ' {',
+    '  if match all {',
+    '    protocol udp;',
+    '    ' + portField + ' ' + port + ';',
+    '  }',
+    '  then {',
+    '    permit;',
+    '  }',
+    '}',
+  ].join('\n')
 }
 
 function formatSelfPermit(policyName: string, vlan: VlanForFormatting): string {

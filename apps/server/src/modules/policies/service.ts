@@ -48,6 +48,7 @@ export interface CreatePolicyInput {
   description: string
   vlanId: string
   internetAccess?: boolean
+  dhcpAccess?: boolean
   entries: PolicyEntryInput[]
 }
 
@@ -182,8 +183,8 @@ async function normalizePolicy(input: CreatePolicyInput, policyId?: string) {
   const name = await createPolicyName(vlan.name, policyId)
   if (input.entries.length === 0) {
     const hasExistingReflections = policyId ? (await countReflectiveEntries(policyId)) > 0 : false
-    if (!hasExistingReflections && input.internetAccess !== true) {
-      throw new AppError('Add at least one policy entry or enable Internet Access.', 400)
+    if (!hasExistingReflections && input.internetAccess !== true && input.dhcpAccess !== true) {
+      throw new AppError('Add a policy entry or enable Internet Access or DHCP Access.', 400)
     }
   }
 
@@ -257,7 +258,16 @@ async function normalizePolicy(input: CreatePolicyInput, policyId?: string) {
     vlanId,
   )
 
-  return { name, description, vlanId, internetAccess: input.internetAccess === true, entries, reflectiveEntries, reflectivePolicies }
+  return {
+    name,
+    description,
+    vlanId,
+    internetAccess: input.internetAccess === true,
+    dhcpAccess: input.dhcpAccess === true,
+    entries,
+    reflectiveEntries,
+    reflectivePolicies,
+  }
 }
 
 function createReflectiveEntries(

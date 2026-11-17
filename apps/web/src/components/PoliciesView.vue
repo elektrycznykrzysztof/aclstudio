@@ -28,6 +28,7 @@ interface PolicyForm {
   description: string
   vlanId: string
   internetAccess: boolean
+  dhcpAccess: boolean
   entries: PolicyEntryForm[]
 }
 
@@ -39,7 +40,7 @@ const props = defineProps<{
   vlans: Vlan[]
   isSaving: boolean
   generatingPolicyId: string
-  onSave: (policy: { id?: string; description: string; vlanId: string; internetAccess: boolean; entries: PolicyEntryInput[] }) => Promise<boolean>
+  onSave: (policy: { id?: string; description: string; vlanId: string; internetAccess: boolean; dhcpAccess: boolean; entries: PolicyEntryInput[] }) => Promise<boolean>
   onDelete: (policyId: string) => Promise<boolean>
   onGenerate: (policyId: string, switchId: string) => Promise<GeneratedPolicy[]>
 }>()
@@ -49,6 +50,7 @@ const form = reactive<PolicyForm>({
   description: '',
   vlanId: '',
   internetAccess: false,
+  dhcpAccess: false,
   entries: [emptyEntry()],
 })
 const activeTab = ref<'create' | 'created' | 'search'>('create')
@@ -99,11 +101,15 @@ const entityOptions = computed<SearchOption[]>(() => [
     })),
 ])
 
-const hasValidEntries = computed(() =>
-  form.entries.length === 0
-    ? Boolean(editingId.value)
-    : form.entries.every(({ source, destination }) => source !== '' && destination !== ''),
-)
+const hasValidEntries = computed(() => {
+  const configuredEntries = form.entries.filter(({ source, destination, protocol, destinationPort, description }) =>
+    Boolean(source || destination || protocol || destinationPort || description),
+  )
+  if (configuredEntries.length === 0) {
+    return Boolean(editingId.value || form.internetAccess || form.dhcpAccess)
+  }
+  return configuredEntries.every(({ source, destination }) => source !== '' && destination !== '')
+})
 
 const filteredEntries = computed(() => {
   const query = entrySearch.value.trim().toLocaleLowerCase()
@@ -210,6 +216,7 @@ function startEdit(policy: Policy) {
     description: policy.description,
     vlanId: policy.vlanId,
     internetAccess: policy.internetAccess,
+    dhcpAccess: policy.dhcpAccess,
     entries: groupEntriesByDestinationPort(editableEntries),
   })
   activeTab.value = 'create'
@@ -223,6 +230,7 @@ function cancelEdit() {
     description: '',
     vlanId: '',
     internetAccess: false,
+    dhcpAccess: false,
     entries: [emptyEntry()],
   })
 }
@@ -231,6 +239,8 @@ async function submitPolicy() {
   if (!hasValidEntries.value) return
   const entries: PolicyEntryInput[] = []
   for (const entry of form.entries) {
+    const hasEntryData = Boolean(entry.source || entry.destination || entry.protocol || entry.destinationPort || entry.description)
+    if (!hasEntryData) continue
     const source = parseSelection(entry.source)
     const destination = parseSelection(entry.destination)
     if (!source || !destination) return
@@ -242,6 +252,7 @@ async function submitPolicy() {
     description: form.description,
     vlanId: form.vlanId,
     internetAccess: form.internetAccess,
+    dhcpAccess: form.dhcpAccess,
     entries,
   })
   if (saved) {
@@ -329,6 +340,10 @@ async function generatePolicy(policyId: string, switchId: string): Promise<Gener
         <div v-else-if="!vlanOptions.length" class="dependency-note">Every VLAN already has a policy. Create a new VLAN to add another policy.</div>
         <button class="internet-access-toggle" :class="{ enabled: form.internetAccess }" type="button" role="switch" :aria-checked="form.internetAccess" @click="form.internetAccess = !form.internetAccess">
           <span class="internet-access-copy"><strong>Internet Access</strong><small>{{ form.internetAccess ? 'Allow public destinations after the local network rules.' : 'Public destinations remain restricted.' }}</small></span>
+          <span class="internet-access-track"><span></span></span>
+        </button>
+        <button class="internet-access-toggle" :class="{ enabled: form.dhcpAccess }" type="button" role="switch" :aria-checked="form.dhcpAccess" @click="form.dhcpAccess = !form.dhcpAccess">
+          <span class="internet-access-copy"><strong>DHCP Access</strong><small>{{ form.dhcpAccess ? 'Permit UDP traffic on DHCP ports 67 and 68.' : 'DHCP-specific permit entries are not added.' }}</small></span>
           <span class="internet-access-track"><span></span></span>
         </button>
 

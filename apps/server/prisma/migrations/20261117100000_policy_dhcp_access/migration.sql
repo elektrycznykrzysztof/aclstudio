@@ -1,0 +1,2 @@
+ALTER TABLE "Policy"
+ADD COLUMN "dhcpAccess" BOOLEAN NOT NULL DEFAULT false;

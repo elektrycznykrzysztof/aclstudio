@@ -149,6 +149,7 @@ function downloadGeneratedFile(result: GeneratedPolicy) {
                 {{ policy.entries.length }} {{ policy.entries.length === 1 ? 'entry' : 'entries' }}
                 <i>·</i> VLAN {{ policy.vlan.name }} ({{ policy.vlan.tag }})
                 <template v-if="policy.internetAccess"> <i>·</i> Internet Access</template>
+                <template v-if="policy.dhcpAccess"> <i>·</i> DHCP Access</template>
               </span>
             </span>
             <span class="policy-ready" :class="{ 'policy-needs-generation': policy.needsGeneration }"><i></i> {{ policy.needsGeneration ? 'CHANGES PENDING' : 'UP TO DATE' }}</span>
@@ -220,7 +221,7 @@ function downloadGeneratedFile(result: GeneratedPolicy) {
             <button
               class="button button-generate"
               type="button"
-              :disabled="Boolean(generatingPolicyId) || !switches.length || (!policy.entries.length && !policy.internetAccess)"
+              :disabled="Boolean(generatingPolicyId) || !switches.length || (!policy.entries.length && !policy.internetAccess && !policy.dhcpAccess)"
               @click="generatePolicy(policy)"
             >
               <span>{{ generatingPolicyId === policy.id ? 'Generating linked policies…' : 'Generate policy' }}</span>

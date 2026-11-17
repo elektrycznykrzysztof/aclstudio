@@ -104,6 +104,7 @@ function savePolicy(policy: {
   description: string
   vlanId: string
   internetAccess: boolean
+  dhcpAccess: boolean
   entries: PolicyEntryInput[]
 }) {
   const { id, ...data } = policy

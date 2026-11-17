@@ -53,6 +53,7 @@ interface PolicyWriteInput {
   description: string
   vlanId: string
   internetAccess: boolean
+  dhcpAccess: boolean
   entries: PolicyEntryRecord[]
   reflectiveEntries: ReflectiveEntryPlan[]
   reflectivePolicies: ReflectivePolicyPlan[]
@@ -114,6 +115,7 @@ export function insertPolicy(input: PolicyWriteInput) {
         description: input.description,
         vlanId: input.vlanId,
         internetAccess: input.internetAccess,
+        dhcpAccess: input.dhcpAccess,
         needsGeneration: true,
         entries: { create: input.entries },
       },
@@ -191,6 +193,7 @@ export function updatePolicy(policyId: string, input: PolicyWriteInput) {
         description: input.description,
         vlanId: input.vlanId,
         internetAccess: input.internetAccess,
+        dhcpAccess: input.dhcpAccess,
         needsGeneration: true,
         entries: { create: input.entries },
       },
