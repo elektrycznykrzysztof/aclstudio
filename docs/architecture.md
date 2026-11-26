@@ -9,6 +9,7 @@ The application manages VLANs, hosts, host groups, and policies for Extreme Netw
 - **Frontend:** Vue 3, TypeScript, and Vite.
 - **Backend:** Bun and Elysia, with feature-specific route modules and services.
 - **Persistence:** Prisma ORM and PostgreSQL.
+- **Authentication:** a single application account configured with `APP_USERNAME` and `APP_PASSWORD`; authenticated sessions use a server-managed, HTTP-only cookie.
 - **Switch transport:** SSH/SFTP using server-side credentials loaded from `SWITCHES_JSON`.
 - **Container runtime:** Docker Compose with an application container and PostgreSQL container.
 
@@ -28,7 +29,7 @@ Prisma repositories / PostgreSQL
 
 `apps/web` owns presentation and form state. `apps/server/src/modules` groups API routes, input contracts, persistence calls, and service logic by feature. ACL rendering lives in `modules/policies/acl-formatter.ts`; switch delivery and interactive terminal sessions live in `modules/switches/`. The API serves the compiled Vite application from the same origin in the production container.
 
-The Administration workspace exports a versioned JSON snapshot of every application database table, including VLANs, hosts, groups and memberships, policies and entries, reflective links, and generated policy history. Import validates the backup and replaces the current records in one PostgreSQL transaction; a failed restore leaves the database unchanged. Switch SSH credentials and PostgreSQL connection settings remain in the destination server's `.env` and are not included in the backup.
+The Administration workspace exports a versioned JSON snapshot of every application database table, including VLANs, hosts, groups and memberships, policies and entries, reflective links, and generated policy history. Import validates the backup and replaces the current records in one PostgreSQL transaction; a failed restore leaves the database unchanged. Switch SSH credentials, application sign-in credentials, and PostgreSQL connection settings remain in the destination server's `.env` and are not included in the backup.
 
 ## Data Model
 
@@ -40,6 +41,7 @@ The Administration workspace exports a versioned JSON snapshot of every applicat
 - **Policy link:** records the source and destination policy relationship, whether the relationship is still active, and whether the destination policy needs regeneration.
 - **Generated policy:** the rendered filename and content, selected switch name, delivery result, and timestamp. This preserves the artifact and delivery outcome in PostgreSQL.
 - **Switch:** configured outside the database so passwords remain in the deployment environment; only public identifiers and names are sent to the UI.
+- **Authentication:** the UI and application API require a valid session. `APP_USERNAME` and `APP_PASSWORD` are loaded from the server environment; the password must be at least 16 characters. Successful sign-in creates a random server-managed session with a 12-hour lifetime and an `HttpOnly`, `SameSite=Strict` cookie. The cookie is marked `Secure` for HTTPS requests. The health endpoint and sign-in/session/logout endpoints are public; data routes, switch listing, policy delivery, administration, and terminal WebSocket require an authenticated session.
 - **Terminal session:** short-lived SSH shell and pseudo-terminal opened for one browser WebSocket; the session is closed when the WebSocket closes or the user leaves the Terminal workspace.
 
 The migration from the former ruleset model preserves existing policy pairs. If an old destination address and mask do not match a host already in the inventory, it creates a clearly named legacy host for that endpoint before removing the old rule tables.
@@ -66,17 +68,18 @@ Address, protocol, and port values in generated ACL lines are emitted without qu
 - `GET/POST/PATCH/DELETE /api/policies`
 - `GET /api/administration/export` downloads a complete versioned database backup; `POST /api/administration/import` validates and transactionally restores that backup, replacing the current application records.
 - `GET /api/switches` returns switch IDs and display names only.
+- `GET /api/auth/session` checks the current sign-in session; `POST /api/auth/login` creates one and `POST /api/auth/logout` revokes it.
 - `WS /api/switches/terminal?switchId=...` opens an interactive SSH shell for a configured switch. The server uses credentials from `SWITCHES_JSON`, checks that the WebSocket request has the application's origin, streams CLI input/output, and forwards terminal size changes to the SSH pseudo-terminal. Closing the workspace or connection ends the SSH session.
 - `POST /api/policies/:policyId/generate` renders, stores, and sends the policy plus linked policies with pending reflective changes to the selected switch.
 
 ## Run with Docker
 
-1. Copy `.env.example` to `.env`.
+1. Copy `.env.example` to `.env`, then set `APP_USERNAME` and a random `APP_PASSWORD` of at least 16 characters.
 2. Set a strong URL-safe PostgreSQL password and replace the sample switch in `SWITCHES_JSON` with the switch connection details. Compose builds the application's database URL from the PostgreSQL user, password, and database values. An optional `hostKeySha256` field pins a switch's SSH host key.
 3. Start the stack with `docker compose up --build`.
 4. Open `http://localhost:3000`.
 
-The application container waits for PostgreSQL health, applies Prisma migrations on startup, and then starts the API and static frontend. The Terminal workspace uses xterm.js in the browser and an SSH pseudo-terminal on the server; switch credentials remain server-side. `postgres-data` persists database contents across container restarts. PostgreSQL initializes its credentials only when this volume is first created; changing `.env` later does not change the password stored in an existing volume. If the volume contains data you need, update the PostgreSQL role password to match `.env`. To discard all local database contents and initialize a fresh volume, run `docker compose down -v` before starting again.
+The application container waits for PostgreSQL health, applies Prisma migrations on startup, and then starts the API and static frontend. Sign-in sessions are kept in server memory and expire after 12 hours; restarting the application signs out existing sessions. The Terminal workspace uses xterm.js in the browser and an SSH pseudo-terminal on the server; switch credentials remain server-side. `postgres-data` persists database contents across container restarts. PostgreSQL initializes its credentials only when this volume is first created; changing `.env` later does not change the password stored in an existing volume. If the volume contains data you need, update the PostgreSQL role password to match `.env`. To discard all local database contents and initialize a fresh volume, run `docker compose down -v` before starting again.
 
 ## Local Development
 

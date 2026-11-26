@@ -1,4 +1,5 @@
 import { Elysia, t } from 'elysia'
+import { isAuthenticatedRequest } from '../authentication/session-store'
 import { getSwitchConfig } from './config'
 import { SwitchTerminalSession } from './terminal-session'
 
@@ -15,6 +16,11 @@ export const terminalRoutes = new Elysia({ prefix: '/api/switches' }).ws('/termi
     t.Object({ type: t.Literal('resize'), columns: t.Integer({ minimum: 40, maximum: 300 }), rows: t.Integer({ minimum: 10, maximum: 100 }) }),
   ]),
   beforeHandle({ request, set }) {
+    if (!isAuthenticatedRequest(request)) {
+      set.status = 401
+      return { error: 'Authentication required.' }
+    }
+
     const origin = request.headers.get('origin')
     if (!origin || origin !== new URL(request.url).origin) {
       set.status = 403

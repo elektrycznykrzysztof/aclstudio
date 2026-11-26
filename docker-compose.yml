@@ -23,6 +23,8 @@ services:
     environment:
       DATABASE_URL: "postgresql://${POSTGRES_USER:-aclmanager}:${POSTGRES_PASSWORD:-change-this-password}@db:5432/${POSTGRES_DB:-aclmanager}?schema=public"
       PORT: 3000
+      APP_USERNAME: ${APP_USERNAME:?Set APP_USERNAME in .env}
+      APP_PASSWORD: ${APP_PASSWORD:?Set APP_PASSWORD in .env}
       SWITCHES_JSON: '${SWITCHES_JSON:-[]}'
     ports:
       - "${HOST_PORT:-3000}:3000"

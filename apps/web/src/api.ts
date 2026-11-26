@@ -6,6 +6,9 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
       ...options.headers,
     },
   })
+  if (response.status === 401 && !path.startsWith('/auth/')) {
+    window.dispatchEvent(new CustomEvent('acl-session-expired'))
+  }
   const responseBody = await response.text()
   let payload: unknown = null
   try {

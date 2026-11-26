@@ -2,6 +2,9 @@ import { staticPlugin } from '@elysia/static'
 import { Elysia } from 'elysia'
 import { resolve } from 'node:path'
 import { prisma } from './db/prisma'
+import { authenticationRoutes } from './modules/authentication/routes'
+import { loadAuthenticationCredentials } from './modules/authentication/credentials'
+import { isAuthenticatedRequest } from './modules/authentication/session-store'
 import { administrationRoutes } from './modules/administration/routes'
 import { groupRoutes } from './modules/groups/routes'
 import { hostRoutes } from './modules/hosts/routes'
@@ -11,17 +14,29 @@ import { terminalRoutes } from './modules/switches/terminal-routes'
 import { vlanRoutes } from './modules/vlans/routes'
 import { AppError } from './shared/app-error'
 
+loadAuthenticationCredentials()
+
 const webAssetsPath = resolve(import.meta.dir, '../../web/dist')
 
-new Elysia()
-  .get('/api/health', () => ({ status: 'ok' }))
+const authenticatedApiRoutes = new Elysia().guard({
+  beforeHandle({ request, set }) {
+    if (isAuthenticatedRequest(request)) return
+    set.status = 401
+    return { error: 'Authentication required.' }
+  },
+}, (app) => app
   .use(hostRoutes)
   .use(groupRoutes)
   .use(vlanRoutes)
   .use(policyRoutes)
   .use(administrationRoutes)
   .use(switchRoutes)
-  .use(terminalRoutes)
+  .use(terminalRoutes))
+
+new Elysia()
+  .get('/api/health', () => ({ status: 'ok' }))
+  .use(authenticationRoutes)
+  .use(authenticatedApiRoutes)
   .onError(({ code, error, set }) => {
     if (error instanceof AppError) {
       set.status = error.status

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { apiRequest } from './api'
+import AuthenticationView from './components/AuthenticationView.vue'
 import AdministrationView from './components/AdministrationView.vue'
 import GroupsView from './components/GroupsView.vue'
 import HostsView from './components/HostsView.vue'
@@ -34,6 +35,11 @@ const switches = ref<Switch[]>([])
 const vlans = ref<Vlan[]>([])
 const pageError = ref('')
 const notice = ref('')
+const authenticationError = ref('')
+const authenticatedUsername = ref('')
+const isCheckingAuthentication = ref(true)
+const isAuthenticated = ref(false)
+const isAuthenticating = ref(false)
 const isLoading = ref(true)
 const isSaving = ref(false)
 const isExporting = ref(false)
@@ -47,8 +53,68 @@ const baseColorScheme = computed(() => colorScheme.value.startsWith('dark') ? 'd
 
 const activeSectionDetails = computed(() => sections.find(({ id }) => id === activeSection.value)!)
 
-onMounted(loadWorkspace)
+onMounted(() => {
+  window.addEventListener('acl-session-expired', handleSessionExpired)
+  void initializeApplication()
+})
 watch(colorScheme, (scheme) => window.localStorage.setItem('acl-color-scheme', scheme))
+
+async function initializeApplication() {
+  authenticationError.value = ''
+  try {
+    const session = await apiRequest<{ authenticated: boolean; username: string | null }>('/auth/session')
+    if (!session.authenticated) return
+    authenticatedUsername.value = session.username ?? ''
+    isAuthenticated.value = true
+    await loadWorkspace()
+  } catch (error) {
+    authenticationError.value = errorMessage(error)
+  } finally {
+    isCheckingAuthentication.value = false
+  }
+}
+
+async function signIn(credentials: { username: string; password: string }) {
+  authenticationError.value = ''
+  isAuthenticating.value = true
+  try {
+    const session = await apiRequest<{ authenticated: boolean; username: string }>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(credentials),
+    })
+    authenticatedUsername.value = session.username
+    isAuthenticated.value = session.authenticated
+    await loadWorkspace()
+  } catch (error) {
+    authenticationError.value = errorMessage(error)
+  } finally {
+    isAuthenticating.value = false
+  }
+}
+
+async function signOut() {
+  try {
+    await apiRequest<{ success: boolean }>('/auth/logout', { method: 'POST' })
+    isAuthenticated.value = false
+    authenticatedUsername.value = ''
+    hosts.value = []
+    groups.value = []
+    policies.value = []
+    switches.value = []
+    vlans.value = []
+    pageError.value = ''
+    notice.value = ''
+    authenticationError.value = ''
+  } catch (error) {
+    pageError.value = errorMessage(error)
+  }
+}
+
+function handleSessionExpired() {
+  isAuthenticated.value = false
+  authenticatedUsername.value = ''
+  authenticationError.value = 'Your session has expired. Sign in again to continue.'
+}
 
 async function loadWorkspace() {
   isLoading.value = true
@@ -272,6 +338,14 @@ function errorMessage(error: unknown) {
 
 <template>
   <div class="app-shell" :data-theme="baseColorScheme" :data-palette="colorScheme">
+    <AuthenticationView
+      v-if="isCheckingAuthentication || !isAuthenticated"
+      :is-checking="isCheckingAuthentication"
+      :is-submitting="isAuthenticating"
+      :error="authenticationError"
+      @login="signIn"
+    />
+    <template v-else>
     <aside class="sidebar">
       <a class="brand" href="#top" aria-label="ACL Studio home">
         <span class="brand-mark"><span></span><span></span><span></span></span>
@@ -315,7 +389,8 @@ function errorMessage(error: unknown) {
               <option value="dark-blue">Dark Blue</option>
             </select>
           </label>
-          <span class="avatar">AC</span>
+          <span class="signed-in-user">{{ authenticatedUsername }}</span>
+          <button class="logout-button" type="button" @click="signOut">Sign out</button>
         </div>
       </header>
 
@@ -353,5 +428,6 @@ function errorMessage(error: unknown) {
         <footer class="page-footer"><span>ACL STUDIO <i>·</i> EXTREME NETWORKS</span><span>Policies use SFTP delivery; Terminal opens a live SSH session.</span></footer>
       </section>
     </main>
+    </template>
   </div>
 </template>

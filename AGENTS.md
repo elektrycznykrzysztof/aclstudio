@@ -8,6 +8,7 @@ This repository contains a web application for managing VLANs, hosts, host group
 - Bun and Elysia for the API and static asset server (`apps/server`).
 - Prisma ORM with PostgreSQL for persistent application data.
 - SSH/SFTP for sending generated `.pol` files to configured switches.
+- Application login configured through `APP_USERNAME` and `APP_PASSWORD` in `.env`, with server-managed HTTP-only sessions.
 - Docker Compose runs the application and PostgreSQL database.
 
 ## Architecture and Documentation
@@ -23,6 +24,7 @@ The Administration workspace exports and transactionally restores every database
 ## Development Notes
 
 - Copy `.env.example` to `.env`, then set database and switch credentials before starting with Docker Compose.
+- Set a private `APP_USERNAME` and an `APP_PASSWORD` of at least 16 characters before starting the app. All application data, switch, administration, and terminal routes require a valid sign-in session.
 - The API never returns switch credentials to the browser.
 - Prisma schema and migrations live in `apps/server/prisma/`.
 - Browser code communicates with the API through `/api/*` endpoints.
